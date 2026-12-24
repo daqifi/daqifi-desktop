@@ -143,10 +143,11 @@ public class SuccessorAppViewModelTests
         _installer.Setup(i => i.InstallAsync(It.IsAny<IProgress<int>?>(), It.IsAny<CancellationToken>()))
             .Returns(async (IProgress<int>? progress, CancellationToken _) =>
             {
-                // Progress<T> delivers its reports asynchronously, so hold the install until this one lands.
-                progress!.Report(percent);
+                // Report repeatedly, as a download does. Without a UI thread to queue on, the first report can
+                // land before the command counts as running, and the view model ignores it as a late one.
                 for (var attempt = 0; attempt < 200 && !shown; attempt++)
                 {
+                    progress!.Report(percent);
                     await Task.Delay(10, CancellationToken.None);
                     shown = _viewModel.Message.Contains(expected, StringComparison.Ordinal);
                 }
