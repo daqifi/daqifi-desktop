@@ -27,6 +27,7 @@ using System.ComponentModel;
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Application = System.Windows.Application;
@@ -268,6 +269,9 @@ public partial class DaqifiViewModel : ObservableObject, IFirmwareUpdateHost, IL
     public ObservableCollection<Profile> Profiles => TryGetLoggingManager()?.SubscribedProfiles ?? _fallbackProfiles;
 
     public ObservableCollection<Notifications> NotificationList { get; } = [];
+
+    /// <summary>The end-of-support banner, which moves the user to the app that replaced this one.</summary>
+    public SuccessorAppViewModel SuccessorApp { get; }
     public ObservableCollection<IChannel> ActiveChannels { get; } = [];
     public ObservableCollection<IChannel> ActiveInputChannels { get; } = [];
     public ObservableCollection<LoggingSession> LoggingSessions => TryGetLoggingManager()?.LoggingSessions ?? _fallbackLoggingSessions;
@@ -613,6 +617,12 @@ public partial class DaqifiViewModel : ObservableObject, IFirmwareUpdateHost, IL
     {
         _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
         _loggingContextFactory = loggingContextFactory;
+        SuccessorApp = new SuccessorAppViewModel(
+            new SuccessorAppInstaller(),
+            GetExitBlocker,
+            async (title, message) => await ShowMessage(title, message, MessageDialogStyle.AffirmativeAndNegative)
+                == MessageDialogResult.Affirmative,
+            action => (Application.Current as App)?.ExitThen(action));
 
         // Firmware update orchestration and version-checking live in the coordinator (issue #592).
         // The view model is the composition root: it builds the production service defaults here when
@@ -737,6 +747,31 @@ public partial class DaqifiViewModel : ObservableObject, IFirmwareUpdateHost, IL
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// What the user must finish before the app may close itself, or <c>null</c> when it may close now.
+    /// Closing during any of these loses data or, during a firmware update, can leave a device unusable.
+    /// </summary>
+    internal string? GetExitBlocker()
+    {
+        if (IsLogging)
+        {
+            return "Stop logging";
+        }
+
+        if (IsFirmwareUploading)
+        {
+            return "Wait for the firmware update to finish";
+        }
+
+        if (IsLoggedDataBusy || DeviceLogsViewModel?.IsBusy == true)
+        {
+            return "Wait for the current import, export or delete to finish";
+        }
+
+        // Firmware recovery and export run in modal dialogs that keep their own progress state.
+        return ComponentDispatcher.IsThreadModal ? "Close the open dialog" : null;
     }
 
     private static LoggingManager? TryGetLoggingManager()
