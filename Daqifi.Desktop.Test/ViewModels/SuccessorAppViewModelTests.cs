@@ -133,6 +133,32 @@ public class SuccessorAppViewModelTests
         Assert.AreNotEqual(SuccessorAppViewModel.END_OF_SUPPORT_MESSAGE, _viewModel.Message);
     }
 
+    [TestMethod]
+    [DataRow(40, "40%")]
+    [DataRow(100, "Installing")]
+    public async Task Switch_WhileInstalling_ShowsProgress(int percent, string expected)
+    {
+        // Arrange
+        var shown = false;
+        _installer.Setup(i => i.InstallAsync(It.IsAny<IProgress<int>?>(), It.IsAny<CancellationToken>()))
+            .Returns(async (IProgress<int>? progress, CancellationToken _) =>
+            {
+                // Progress<T> delivers its reports asynchronously, so hold the install until this one lands.
+                progress!.Report(percent);
+                for (var attempt = 0; attempt < 200 && !shown; attempt++)
+                {
+                    await Task.Delay(10, CancellationToken.None);
+                    shown = _viewModel.Message.Contains(expected, StringComparison.Ordinal);
+                }
+            });
+
+        // Act
+        await _viewModel.SwitchCommand.ExecuteAsync(null);
+
+        // Assert
+        Assert.IsTrue(shown);
+    }
+
     private void VerifyInstalls(Times times) =>
         _installer.Verify(i => i.InstallAsync(It.IsAny<IProgress<int>?>(), It.IsAny<CancellationToken>()), times);
 
