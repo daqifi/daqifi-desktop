@@ -215,8 +215,7 @@ public partial class App
         AppLogger.Instance.Shutdown();
         base.OnExit(e);
 
-        // After the logger, whose flush can take two seconds: the action may be an uninstall, which
-        // needs this process gone. File logging still works here.
+        // After the logger, whose flush can take two seconds. File logging still works here.
         _exitAction?.Invoke();
     }
 

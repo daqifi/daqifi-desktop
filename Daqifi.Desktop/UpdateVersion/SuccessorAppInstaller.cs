@@ -140,8 +140,7 @@ public sealed class SuccessorAppInstaller : ISuccessorAppInstaller
             var productCode = FindInstalledDesktopProductCode();
             if (productCode != null)
             {
-                using var uninstall = Process.Start(
-                    CreateStartInfo(MsiexecPath, $"/x {productCode} /passive /norestart"));
+                StartUninstallAfterExit(productCode);
             }
 
             // Through Explorer, so the new app starts as the signed-in user and not elevated like this one.
@@ -262,6 +261,23 @@ public sealed class SuccessorAppInstaller : ISuccessorAppInstaller
             ?? throw new SuccessorAppInstallException("Windows Installer could not be started.");
         await process.WaitForExitAsync();
         return process.ExitCode;
+    }
+
+    /// <summary>
+    /// Starts the uninstall once this process has ended. The process outlives its last managed code by a
+    /// second or more, and Windows Installer asks for a restart when it finds the app still running. So a
+    /// small PowerShell process waits for the exit; Windows Installer has no option to wait itself.
+    /// </summary>
+    private static void StartUninstallAfterExit(string productCode)
+    {
+        var powerShell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        var startInfo = CreateStartInfo(
+            powerShell,
+            "-NoProfile -NonInteractive -Command \""
+            + $"Wait-Process -Id {Environment.ProcessId} -Timeout 60 -ErrorAction SilentlyContinue; "
+            + $"& '{MsiexecPath}' /x '{productCode}' /passive /norestart\"");
+        startInfo.CreateNoWindow = true;
+        using var waiter = Process.Start(startInfo);
     }
 
     private static ProcessStartInfo CreateStartInfo(string fileName, string arguments) =>
