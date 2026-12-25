@@ -4,6 +4,10 @@ This document provides context for Claude to assist with the DAQiFi Desktop appl
 
 ## Project Overview
 
+**This app is no longer supported.** [daqifi-app](https://github.com/daqifi/daqifi-app) replaced it, and new features
+belong there. The banner in `View/SuccessorAppBanner.xaml` moves users over: `UpdateVersion/SuccessorAppInstaller.cs`
+installs the new app and then uninstalls this one.
+
 DAQiFi Desktop is a Windows desktop application for communicating with DAQiFi hardware products. Our goal is to modernize data acquisition with user-friendly and intuitive products.
 
 ### Technology Stack
