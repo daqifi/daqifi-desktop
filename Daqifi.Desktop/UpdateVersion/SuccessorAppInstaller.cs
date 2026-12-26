@@ -35,6 +35,7 @@ public sealed class SuccessorAppInstaller : ISuccessorAppInstaller
 
     private const int ERROR_SUCCESS = 0;
     private const int ERROR_INSTALL_USEREXIT = 1602;
+    private const int ERROR_INSTALL_FAILURE = 1603;
     private const int ERROR_INSTALL_ALREADY_RUNNING = 1618;
     private const int ERROR_SUCCESS_REBOOT_INITIATED = 1641;
     private const int ERROR_SUCCESS_REBOOT_REQUIRED = 3010;
@@ -50,6 +51,7 @@ public sealed class SuccessorAppInstaller : ISuccessorAppInstaller
     private readonly Func<string, Task<int>> _runMsiexec;
     private readonly Func<string?> _findInstalledApp;
     private readonly Func<string?> _findCurrentUserApp;
+    private readonly Func<bool> _isInteractiveUser;
     #endregion
 
     #region Constructor
@@ -62,12 +64,14 @@ public sealed class SuccessorAppInstaller : ISuccessorAppInstaller
     /// <param name="runMsiexec">Runs msiexec with the given arguments and returns its exit code.</param>
     /// <param name="findInstalledApp">Returns the path of the new app's whole-PC copy, or <c>null</c>.</param>
     /// <param name="findCurrentUserApp">Returns the path of this account's own copy, or <c>null</c>.</param>
+    /// <param name="isInteractiveUser">Whether this process runs as the person at the screen.</param>
     public SuccessorAppInstaller(
         HttpMessageHandler? httpMessageHandler = null,
         Architecture? architecture = null,
         Func<string, Task<int>>? runMsiexec = null,
         Func<string?>? findInstalledApp = null,
-        Func<string?>? findCurrentUserApp = null)
+        Func<string?>? findCurrentUserApp = null,
+        Func<bool>? isInteractiveUser = null)
     {
         _httpMessageHandler = httpMessageHandler;
         // The OS, not the process: this app is x64 and runs under emulation on Windows on ARM.
@@ -77,6 +81,7 @@ public sealed class SuccessorAppInstaller : ISuccessorAppInstaller
             ?? (() => FindInstalledApp(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)));
         _findCurrentUserApp = findCurrentUserApp
             ?? (() => FindInstalledApp(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)));
+        _isInteractiveUser = isInteractiveUser ?? InteractiveUser.IsCurrentProcessUser;
     }
     #endregion
 
@@ -85,7 +90,7 @@ public sealed class SuccessorAppInstaller : ISuccessorAppInstaller
     public bool IsInstalled => _findInstalledApp() != null;
 
     /// <inheritdoc />
-    public bool IsInstalledForCurrentUserOnly => !IsInstalled && _findCurrentUserApp() != null;
+    public bool IsInstalledForCurrentUserOnly => !IsInstalled && FindInteractiveUserApp() != null;
 
     /// <inheritdoc />
     public async Task InstallAsync(
@@ -166,7 +171,10 @@ public sealed class SuccessorAppInstaller : ISuccessorAppInstaller
     #region Private Methods
     /// <summary>The copy of the new app to hand over to, or <c>null</c> when DAQiFi Desktop must stay.</summary>
     internal string? FindSuccessor(bool allowCurrentUserCopy) =>
-        _findInstalledApp() ?? (allowCurrentUserCopy ? _findCurrentUserApp() : null);
+        _findInstalledApp() ?? (allowCurrentUserCopy ? FindInteractiveUserApp() : null);
+
+    /// <summary>The own copy of the person at the screen, never that of an administrator who approved UAC.</summary>
+    private string? FindInteractiveUserApp() => _isInteractiveUser() ? _findCurrentUserApp() : null;
 
     private static string MsiexecPath => Path.Combine(Environment.SystemDirectory, "msiexec.exe");
 
@@ -244,6 +252,11 @@ public sealed class SuccessorAppInstaller : ISuccessorAppInstaller
             case ERROR_INSTALL_ALREADY_RUNNING:
                 throw new SuccessorAppInstallException(
                     "Windows is busy with another installation. Try again when it finishes.");
+            case ERROR_INSTALL_FAILURE when _findCurrentUserApp() != null:
+                // Windows Installer tried to repair this account's own copy instead of adding the whole-PC one.
+                throw new SuccessorAppInstallException(
+                    "The new app is already installed for the account that gave administrator permission. "
+                    + "Uninstall it from that account, then click Switch again.");
             default:
                 throw new SuccessorAppInstallException(
                     $"The new app could not be installed (Windows Installer code {exitCode}).");

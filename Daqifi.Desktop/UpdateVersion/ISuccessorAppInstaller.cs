@@ -13,7 +13,9 @@ public interface ISuccessorAppInstaller
     bool IsInstalled { get; }
 
     /// <summary>
-    /// <c>true</c> when the new app is installed for the current Windows account and not for everyone.
+    /// <c>true</c> when the new app is installed for the person at the screen and not for everyone. It is
+    /// <c>false</c> when another account approved the UAC prompt, because this process then sees that
+    /// account's copy, which the person at the screen cannot open.
     /// Windows Installer cannot add the whole-PC copy next to it: it tries to repair this copy instead and
     /// fails with code 1603, so <see cref="InstallAsync"/> cannot succeed.
     /// </summary>

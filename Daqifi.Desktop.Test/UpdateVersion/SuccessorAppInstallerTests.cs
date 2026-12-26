@@ -199,12 +199,55 @@ public class SuccessorAppInstallerTests
     {
         // Arrange
         var sut = new SuccessorAppInstaller(
-            findInstalledApp: () => wholePcCopy, findCurrentUserApp: () => currentUserCopy);
+            findInstalledApp: () => wholePcCopy,
+            findCurrentUserApp: () => currentUserCopy,
+            isInteractiveUser: () => true);
 
         // Act + Assert
         Assert.AreEqual(expected, sut.FindSuccessor(allowCurrentUserCopy));
         Assert.AreEqual(wholePcCopy != null, sut.IsInstalled);
         Assert.AreEqual(wholePcCopy == null && currentUserCopy != null, sut.IsInstalledForCurrentUserOnly);
+    }
+
+    [TestMethod]
+    public async Task AnotherAccountApprovedUac_ItsCopyIsNeverUsed()
+    {
+        // Arrange: a standard user is signed in, and the administrator who approved UAC has their own copy.
+        var isInteractiveUser = false;
+        var sut = new SuccessorAppInstaller(
+            new FakeGitHub(ReleaseJson(DigestOf(InstallerBytes)), HttpStatusCode.OK, _requestedUrls),
+            Architecture.X64,
+            _ => Task.FromResult(1603),
+            findInstalledApp: () => null,
+            findCurrentUserApp: () => "administrator's",
+            isInteractiveUser: () => isInteractiveUser);
+
+        // Act + Assert
+        Assert.IsFalse(sut.IsInstalledForCurrentUserOnly);
+        Assert.IsNull(sut.FindSuccessor(allowCurrentUserCopy: true));
+        var failure = await Assert.ThrowsExactlyAsync<SuccessorAppInstallException>(() => sut.InstallAsync());
+        StringAssert.Contains(failure.Message, "Uninstall it from that account");
+
+        // The account is checked again at the hand-over, not remembered from the first question.
+        isInteractiveUser = true;
+        Assert.IsNotNull(sut.FindSuccessor(allowCurrentUserCopy: true));
+        isInteractiveUser = false;
+        Assert.IsNull(sut.FindSuccessor(allowCurrentUserCopy: true));
+    }
+
+    [TestMethod]
+    [DataRow(@"PC\alice", "PC", "alice", true)]
+    [DataRow(@"PC\Alice", "pc", "alice", true)]
+    [DataRow(@"PC\bob", "PC", "alice", false)]
+    [DataRow(@"DOMAIN\alice", "PC", "alice", false)]
+    [DataRow(@"PC\alice", null, "alice", false)]
+    [DataRow(@"PC\alice", "PC", "", false)]
+    [DataRow(null, "PC", "alice", false)]
+    public void IsSameAccount_NeedsBothNamesToMatch(
+        string? processAccount, string? sessionDomain, string? sessionUser, bool expected)
+    {
+        // Act + Assert
+        Assert.AreEqual(expected, InteractiveUser.IsSameAccount(processAccount, sessionDomain, sessionUser));
     }
 
     #endregion
