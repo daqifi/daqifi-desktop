@@ -1,9 +1,12 @@
+# This app is no longer supported (daqifi-app replaced it), so routine version updates are off.
+# A limit of 0 stops those pull requests; Dependabot security updates still open.
 version: 2
 updates:
   - package-ecosystem: "nuget"
     directory: "/"
     schedule:
       interval: "weekly"
+    open-pull-requests-limit: 0
     groups:
       nuget-patch-minor:
         update-types:
@@ -19,6 +22,7 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    open-pull-requests-limit: 0
     groups:
       github-actions-patch-minor:
         update-types:
