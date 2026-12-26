@@ -230,7 +230,15 @@
     </controls:MetroWindow.Flyouts>
 
     <Grid>
-        <TabControl TabStripPlacement="Left"
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <local:SuccessorAppBanner DataContext="{Binding SuccessorApp}"/>
+
+        <TabControl Grid.Row="1"
+                    TabStripPlacement="Left"
                     SelectedIndex="{Binding SelectedIndex}"
                     Style="{StaticResource NavTabControl}"
                     ItemContainerStyle="{StaticResource NavTabItem}">
@@ -321,12 +329,13 @@
             </TabItem>
 
         </TabControl>
-        <Grid Background="Black" Opacity="0.5" Visibility="{Binding IsBusy, FallbackValue=Hidden, Converter={StaticResource BoolToVis}}">
+        <Grid Grid.RowSpan="2" Background="Black" Opacity="0.5" Visibility="{Binding IsBusy, FallbackValue=Hidden, Converter={StaticResource BoolToVis}}">
             <controls:ProgressRing IsActive="{Binding IsBusy, Mode=OneWay}"/>
         </Grid>
 
         <!-- ========== APP SETTINGS DRAWER ========== -->
-        <Grid Visibility="{Binding IsAppSettingsOpen, Converter={StaticResource BoolToVis}}"
+        <Grid Grid.RowSpan="2"
+              Visibility="{Binding IsAppSettingsOpen, Converter={StaticResource BoolToVis}}"
               Panel.ZIndex="20">
             <Grid.Resources>
                 <!-- Brushes (Surface, SurfaceRaised, …) come from /Resources/DesignTokens.xaml. -->

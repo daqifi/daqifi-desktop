@@ -1,8 +1,16 @@
 # DAQiFi Desktop
 
+> [!IMPORTANT]
+> **DAQiFi Desktop is no longer supported. It has been replaced by the new DAQiFi app:
+> [daqifi/daqifi-app](https://github.com/daqifi/daqifi-app).**
+>
+> The new app runs on Windows, macOS and Linux and gets all new features and fixes.
+> **[Download the latest version](https://github.com/daqifi/daqifi-app/releases/latest)**, or see
+> [Moving to the new app](#moving-to-the-new-app).
+
 > "Revolutionizing the data collection experience with convenient, portable device connectivity."
 >
-> The official Windows desktop application for DAQiFi hardware — real-time visualization, session logging, and firmware updates, all in one place.
+> The original Windows desktop application for DAQiFi hardware — real-time visualization, session logging, and firmware updates, all in one place.
 
 [![Latest release](https://img.shields.io/github/v/release/daqifi/daqifi-desktop?style=flat-square&label=release&color=brightgreen&cacheSeconds=3600)](https://github.com/daqifi/daqifi-desktop/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
@@ -13,6 +21,22 @@
 
 ---
 
+## Moving to the new app
+
+1. Install the new app from its [Releases page](https://github.com/daqifi/daqifi-app/releases/latest). On most
+   Windows PCs, choose the `win-x64.msi` file. For Windows on ARM, choose `win-arm64.msi`.
+2. Open it, click the bell in the title bar and choose **Import**. This copies your sessions, saved profiles and
+   CSV delimiter from DAQiFi Desktop.
+3. Uninstall DAQiFi Desktop from **Settings → Apps**. The two apps do not affect each other, so you can keep both
+   until you are ready.
+
+Versions of DAQiFi Desktop after 3.3.0 show a banner that can do steps 1 and 3 for you.
+
+Uninstalling DAQiFi Desktop does not delete your data. It stays in `%ProgramData%\DAQiFi`, so you can also import
+it later.
+
+The rest of this page describes DAQiFi Desktop and is kept for reference.
+
 ## What is DAQiFi Desktop?
 
 DAQiFi hardware is designed to get out of the way so you can focus on the data, not the collection process. DAQiFi Desktop is the application that makes that possible — connect a Nyquist device over WiFi or USB, configure your channels, start a logging session, and watch your data arrive in real time. No custom scripting required.
@@ -20,6 +44,8 @@ DAQiFi hardware is designed to get out of the way so you can focus on the data, 
 If you are building automated pipelines or integrating DAQiFi devices into your own software, the [daqifi-core](https://github.com/daqifi/daqifi-core) .NET SDK gives you programmatic access to the same hardware.
 
 ## Quick install / first run
+
+New installation? Use the [new DAQiFi app](https://github.com/daqifi/daqifi-app) instead.
 
 1. Install the [.NET 10.0 Desktop Runtime for Windows](https://dotnet.microsoft.com/download/dotnet/10.0) if you don't already have it.
 2. Download the latest `DAQifiDesktop_Setup.msi` from the [Releases page](https://github.com/daqifi/daqifi-desktop/releases).
@@ -99,7 +125,7 @@ Both devices are SCPI-compliant and compatible with LabVIEW.
 
 ## Community & support
 
-- **Bug reports and feature requests**: [GitHub Issues](https://github.com/daqifi/daqifi-desktop/issues)
+- **Bug reports and feature requests**: use the [new app's issues](https://github.com/daqifi/daqifi-app/issues)
 - **Commercial inquiries and custom hardware**: [daqifi.com](https://daqifi.com)
 
 ## Build from source

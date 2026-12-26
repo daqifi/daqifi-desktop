@@ -42,6 +42,19 @@ public partial class App
 
     public bool IsWindowInit { get; set; }
 
+    private Action? _exitAction;
+
+    /// <summary>
+    /// Closes the application and runs <paramref name="action"/> as the last step before the process
+    /// ends, after the windows have closed and released their devices.
+    /// </summary>
+    /// <param name="action">What to run once everything else has shut down.</param>
+    public void ExitThen(Action action)
+    {
+        _exitAction = action;
+        Shutdown();
+    }
+
     /// <summary>
     /// Indicates the application was launched in unattended/test mode (environment variable
     /// <c>DAQIFI_TEST_MODE=1</c>). In this mode modal dialogs are suppressed so UI automation
@@ -201,6 +214,9 @@ public partial class App
     {
         AppLogger.Instance.Shutdown();
         base.OnExit(e);
+
+        // After the logger, whose flush can take two seconds. File logging still works here.
+        _exitAction?.Invoke();
     }
 
     private void ShowSplashScreen()
