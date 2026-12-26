@@ -6,7 +6,10 @@ namespace Daqifi.Desktop.UpdateVersion;
 /// </summary>
 public interface ISuccessorAppInstaller
 {
-    /// <summary><c>true</c> when the new app is already installed on this PC.</summary>
+    /// <summary>
+    /// <c>true</c> when the new app is already installed for everyone on this PC. A copy that one user
+    /// installed for themselves does not count.
+    /// </summary>
     bool IsInstalled { get; }
 
     /// <summary>

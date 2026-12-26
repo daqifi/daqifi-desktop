@@ -157,6 +157,36 @@ public class SuccessorAppInstallerTests
 
     #endregion
 
+    #region Finding the installed app
+
+    [TestMethod]
+    [DataRow(Environment.SpecialFolder.ProgramFiles, true)]
+    [DataRow(Environment.SpecialFolder.LocalApplicationData, false)]
+    public void FindInstalledApp_CountsOnlyAWholePcInstall(Environment.SpecialFolder installedIn, bool expected)
+    {
+        // Arrange
+        var root = Path.Combine(Path.GetTempPath(), $"DAQiFi-test-{Guid.NewGuid():N}");
+        string FolderPath(Environment.SpecialFolder folder) => Path.Combine(root, folder.ToString());
+        var launcher = Path.Combine(FolderPath(installedIn), "Daqifi.App", "DAQiFi.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(launcher)!);
+        File.WriteAllBytes(launcher, []);
+
+        try
+        {
+            // Act
+            var found = SuccessorAppInstaller.FindInstalledApp(FolderPath);
+
+            // Assert
+            Assert.AreEqual(expected ? launcher : null, found);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    #endregion
+
     #region Helpers
 
     private SuccessorAppInstaller CreateSut(

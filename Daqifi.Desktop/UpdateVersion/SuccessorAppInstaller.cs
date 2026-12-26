@@ -237,15 +237,19 @@ public sealed class SuccessorAppInstaller : ISuccessorAppInstaller
         }
     }
 
+    private static string? FindInstalledApp() => FindInstalledApp(Environment.GetFolderPath);
+
     /// <summary>
-    /// The new app's launcher, from a whole-PC or a per-user install. These are the installer's fixed
-    /// locations; it registers no path that a silent install could change.
+    /// The new app's launcher from a whole-PC install, or <c>null</c>. A copy that one user installed for
+    /// themselves does not count: DAQiFi Desktop is shared, so removing it would leave the PC's other users
+    /// with no DAQiFi app. The path is the installer's fixed location; it registers no path that a silent
+    /// install could change.
     /// </summary>
-    private static string? FindInstalledApp()
+    /// <param name="getFolderPath">Resolves a Windows folder.</param>
+    internal static string? FindInstalledApp(Func<Environment.SpecialFolder, string> getFolderPath)
     {
-        return new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.LocalApplicationData }
-            .Select(root => Path.Combine(Environment.GetFolderPath(root), "Daqifi.App", "DAQiFi.exe"))
-            .FirstOrDefault(File.Exists);
+        var path = Path.Combine(getFolderPath(Environment.SpecialFolder.ProgramFiles), "Daqifi.App", "DAQiFi.exe");
+        return File.Exists(path) ? path : null;
     }
 
     private static string? FindInstalledDesktopProductCode()
