@@ -49,6 +49,7 @@ public sealed class SuccessorAppInstaller : ISuccessorAppInstaller
     private readonly Architecture _architecture;
     private readonly Func<string, Task<int>> _runMsiexec;
     private readonly Func<string?> _findInstalledApp;
+    private readonly Func<string?> _findCurrentUserApp;
     #endregion
 
     #region Constructor
@@ -59,24 +60,32 @@ public sealed class SuccessorAppInstaller : ISuccessorAppInstaller
     /// <param name="httpMessageHandler">HTTP handler; <c>null</c> uses the network.</param>
     /// <param name="architecture">CPU type to install for; <c>null</c> uses this PC's.</param>
     /// <param name="runMsiexec">Runs msiexec with the given arguments and returns its exit code.</param>
-    /// <param name="findInstalledApp">Returns the path of the installed new app, or <c>null</c>.</param>
+    /// <param name="findInstalledApp">Returns the path of the new app's whole-PC copy, or <c>null</c>.</param>
+    /// <param name="findCurrentUserApp">Returns the path of this account's own copy, or <c>null</c>.</param>
     public SuccessorAppInstaller(
         HttpMessageHandler? httpMessageHandler = null,
         Architecture? architecture = null,
         Func<string, Task<int>>? runMsiexec = null,
-        Func<string?>? findInstalledApp = null)
+        Func<string?>? findInstalledApp = null,
+        Func<string?>? findCurrentUserApp = null)
     {
         _httpMessageHandler = httpMessageHandler;
         // The OS, not the process: this app is x64 and runs under emulation on Windows on ARM.
         _architecture = architecture ?? RuntimeInformation.OSArchitecture;
         _runMsiexec = runMsiexec ?? RunMsiexecAsync;
-        _findInstalledApp = findInstalledApp ?? FindInstalledApp;
+        _findInstalledApp = findInstalledApp
+            ?? (() => FindInstalledApp(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)));
+        _findCurrentUserApp = findCurrentUserApp
+            ?? (() => FindInstalledApp(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)));
     }
     #endregion
 
     #region Public Methods
     /// <inheritdoc />
     public bool IsInstalled => _findInstalledApp() != null;
+
+    /// <inheritdoc />
+    public bool IsInstalledForCurrentUserOnly => !IsInstalled && _findCurrentUserApp() != null;
 
     /// <inheritdoc />
     public async Task InstallAsync(
@@ -124,9 +133,9 @@ public sealed class SuccessorAppInstaller : ISuccessorAppInstaller
     }
 
     /// <inheritdoc />
-    public void RemoveThisAppAndOpenSuccessor()
+    public void RemoveThisAppAndOpenSuccessor(bool allowCurrentUserCopy)
     {
-        var successor = _findInstalledApp();
+        var successor = FindSuccessor(allowCurrentUserCopy);
         if (successor == null)
         {
             // Never remove the only DAQiFi app on the PC.
@@ -155,6 +164,10 @@ public sealed class SuccessorAppInstaller : ISuccessorAppInstaller
     #endregion
 
     #region Private Methods
+    /// <summary>The copy of the new app to hand over to, or <c>null</c> when DAQiFi Desktop must stay.</summary>
+    internal string? FindSuccessor(bool allowCurrentUserCopy) =>
+        _findInstalledApp() ?? (allowCurrentUserCopy ? _findCurrentUserApp() : null);
+
     private static string MsiexecPath => Path.Combine(Environment.SystemDirectory, "msiexec.exe");
 
     private HttpClient CreateClient()
@@ -237,18 +250,15 @@ public sealed class SuccessorAppInstaller : ISuccessorAppInstaller
         }
     }
 
-    private static string? FindInstalledApp() => FindInstalledApp(Environment.GetFolderPath);
-
     /// <summary>
-    /// The new app's launcher from a whole-PC install, or <c>null</c>. A copy that one user installed for
-    /// themselves does not count: DAQiFi Desktop is shared, so removing it would leave the PC's other users
-    /// with no DAQiFi app. The path is the installer's fixed location; it registers no path that a silent
-    /// install could change.
+    /// The new app's launcher under <paramref name="root"/>, or <c>null</c>: Program Files for a whole-PC
+    /// install, the local application data for one Windows account. These are the installer's fixed
+    /// locations; it registers no path that a silent install could change.
     /// </summary>
-    /// <param name="getFolderPath">Resolves a Windows folder.</param>
-    internal static string? FindInstalledApp(Func<Environment.SpecialFolder, string> getFolderPath)
+    /// <param name="root">The folder that the installer puts the app in.</param>
+    internal static string? FindInstalledApp(string root)
     {
-        var path = Path.Combine(getFolderPath(Environment.SpecialFolder.ProgramFiles), "Daqifi.App", "DAQiFi.exe");
+        var path = Path.Combine(root, "Daqifi.App", "DAQiFi.exe");
         return File.Exists(path) ? path : null;
     }
 

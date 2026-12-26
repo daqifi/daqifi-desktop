@@ -24,6 +24,15 @@ public partial class SuccessorAppViewModel : ObservableObject
         "This installs the new DAQiFi app for everyone on this PC, then closes and removes DAQiFi Desktop.\n\n"
         + "Your sessions, profiles and settings stay on this PC. To bring them into the new app, click the "
         + "bell in its title bar and choose Import.";
+
+    private const string CONFIRM_CURRENT_USER_MESSAGE =
+        "The new DAQiFi app is already installed, but only for your Windows account.\n\n"
+        + "This closes DAQiFi Desktop, removes it for everyone on this PC and opens your new app. Other people "
+        + "who use this PC will have to install the new app themselves.\n\n"
+        + "To install it for everyone instead, choose Cancel, uninstall the new app in Windows Settings, then "
+        + "click Switch again.\n\n"
+        + "Your sessions, profiles and settings stay on this PC. To bring them into the new app, click the "
+        + "bell in its title bar and choose Import.";
     #endregion
 
     #region Private Fields
@@ -62,19 +71,24 @@ public partial class SuccessorAppViewModel : ObservableObject
     #endregion
 
     #region Commands
-    /// <summary>Installs the new app, then closes and removes this one.</summary>
+    /// <summary>Installs the new app if needed, then closes and removes this one.</summary>
     [RelayCommand]
     private async Task SwitchAsync()
     {
         try
         {
+            // Windows Installer cannot add the whole-PC copy next to this account's own. Rather than remove a
+            // working app to make room, use it, and ask first because other accounts lose DAQiFi Desktop.
+            var useCurrentUserCopy = _installer.IsInstalledForCurrentUserOnly;
+
             if (IsBlocked(blocker => $"{blocker}, then switch to the new app.")
-                || !await _confirm(CONFIRM_TITLE, CONFIRM_MESSAGE))
+                || !await _confirm(
+                    CONFIRM_TITLE, useCurrentUserCopy ? CONFIRM_CURRENT_USER_MESSAGE : CONFIRM_MESSAGE))
             {
                 return;
             }
 
-            if (!_installer.IsInstalled)
+            if (!useCurrentUserCopy && !_installer.IsInstalled)
             {
                 Message = "Downloading the new DAQiFi app…";
                 await _installer.InstallAsync(new Progress<int>(ShowDownloadProgress));
@@ -86,7 +100,7 @@ public partial class SuccessorAppViewModel : ObservableObject
                 return;
             }
 
-            _exitThen(_installer.RemoveThisAppAndOpenSuccessor);
+            _exitThen(() => _installer.RemoveThisAppAndOpenSuccessor(useCurrentUserCopy));
         }
         catch (SuccessorAppInstallException ex)
         {

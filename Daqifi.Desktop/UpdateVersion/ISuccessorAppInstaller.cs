@@ -13,6 +13,13 @@ public interface ISuccessorAppInstaller
     bool IsInstalled { get; }
 
     /// <summary>
+    /// <c>true</c> when the new app is installed for the current Windows account and not for everyone.
+    /// Windows Installer cannot add the whole-PC copy next to it: it tries to repair this copy instead and
+    /// fails with code 1603, so <see cref="InstallAsync"/> cannot succeed.
+    /// </summary>
+    bool IsInstalledForCurrentUserOnly { get; }
+
+    /// <summary>
     /// Downloads, verifies and installs the latest stable release of the new app. DAQiFi Desktop is
     /// left untouched, so a failure leaves the user with a working app.
     /// </summary>
@@ -28,5 +35,9 @@ public interface ISuccessorAppInstaller
     /// process, because the uninstall removes the files the process is running from. The data folder
     /// is not part of the uninstall; the new app imports from it.
     /// </summary>
-    void RemoveThisAppAndOpenSuccessor();
+    /// <param name="allowCurrentUserCopy">
+    /// <c>true</c> when the user agreed to remove DAQiFi Desktop although the new app is installed only for
+    /// their account. Otherwise nothing is removed unless the new app is installed for everyone.
+    /// </param>
+    void RemoveThisAppAndOpenSuccessor(bool allowCurrentUserCopy);
 }
