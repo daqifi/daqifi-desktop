@@ -1,6 +1,11 @@
 # Contributor Guide
 
-Welcome to DAQiFi Desktop! We are excited to have you contribute. This guide provides the steps and guidelines to help you start contributing to our repository.
+> [!IMPORTANT]
+> **DAQiFi Desktop is no longer supported.** The new DAQiFi app,
+> [daqifi/daqifi-app](https://github.com/daqifi/daqifi-app), replaced it. Please open issues and pull requests
+> there. This repository accepts only changes that help people move to the new app.
+
+This guide describes how changes to DAQiFi Desktop were made. It is kept for reference.
 
 ## Getting Started
 
