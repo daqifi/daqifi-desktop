@@ -160,29 +160,94 @@ public class SuccessorAppInstallerTests
     #region Finding the installed app
 
     [TestMethod]
-    [DataRow(Environment.SpecialFolder.ProgramFiles, true)]
-    [DataRow(Environment.SpecialFolder.LocalApplicationData, false)]
-    public void FindInstalledApp_CountsOnlyAWholePcInstall(Environment.SpecialFolder installedIn, bool expected)
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    public void FindInstalledApp_ReturnsTheLauncherOnlyWhenItExists(bool createLauncher, bool expectNull)
     {
         // Arrange
         var root = Path.Combine(Path.GetTempPath(), $"DAQiFi-test-{Guid.NewGuid():N}");
-        string FolderPath(Environment.SpecialFolder folder) => Path.Combine(root, folder.ToString());
-        var launcher = Path.Combine(FolderPath(installedIn), "Daqifi.App", "DAQiFi.exe");
+        var launcher = Path.Combine(root, "Daqifi.App", "DAQiFi.exe");
         Directory.CreateDirectory(Path.GetDirectoryName(launcher)!);
-        File.WriteAllBytes(launcher, []);
+        if (createLauncher)
+        {
+            File.WriteAllBytes(launcher, []);
+        }
 
         try
         {
             // Act
-            var found = SuccessorAppInstaller.FindInstalledApp(FolderPath);
+            var found = SuccessorAppInstaller.FindInstalledApp(root);
 
             // Assert
-            Assert.AreEqual(expected ? launcher : null, found);
+            Assert.AreEqual(expectNull ? null : launcher, found);
         }
         finally
         {
             Directory.Delete(root, recursive: true);
         }
+    }
+
+    [TestMethod]
+    [DataRow("whole PC", null, false, "whole PC")]
+    [DataRow("whole PC", "mine", false, "whole PC")]
+    [DataRow("whole PC", "mine", true, "whole PC")]
+    [DataRow(null, "mine", false, null)]
+    [DataRow(null, "mine", true, "mine")]
+    [DataRow(null, null, true, null)]
+    public void FindSuccessor_UsesTheCurrentUsersCopyOnlyWhenAllowed(
+        string? wholePcCopy, string? currentUserCopy, bool allowCurrentUserCopy, string? expected)
+    {
+        // Arrange
+        var sut = new SuccessorAppInstaller(
+            findInstalledApp: () => wholePcCopy,
+            findCurrentUserApp: () => currentUserCopy,
+            isInteractiveUser: () => true);
+
+        // Act + Assert
+        Assert.AreEqual(expected, sut.FindSuccessor(allowCurrentUserCopy));
+        Assert.AreEqual(wholePcCopy != null, sut.IsInstalled);
+        Assert.AreEqual(wholePcCopy == null && currentUserCopy != null, sut.IsInstalledForCurrentUserOnly);
+    }
+
+    [TestMethod]
+    public async Task AnotherAccountApprovedUac_ItsCopyIsNeverUsed()
+    {
+        // Arrange: a standard user is signed in, and the administrator who approved UAC has their own copy.
+        var isInteractiveUser = false;
+        var sut = new SuccessorAppInstaller(
+            new FakeGitHub(ReleaseJson(DigestOf(InstallerBytes)), HttpStatusCode.OK, _requestedUrls),
+            Architecture.X64,
+            _ => Task.FromResult(1603),
+            findInstalledApp: () => null,
+            findCurrentUserApp: () => "administrator's",
+            isInteractiveUser: () => isInteractiveUser);
+
+        // Act + Assert
+        Assert.IsFalse(sut.IsInstalledForCurrentUserOnly);
+        Assert.IsNull(sut.FindSuccessor(allowCurrentUserCopy: true));
+        var failure = await Assert.ThrowsExactlyAsync<SuccessorAppInstallException>(() => sut.InstallAsync());
+        StringAssert.Contains(failure.Message, "Uninstall it from that account");
+
+        // The account is checked again at the hand-over, not remembered from the first question.
+        isInteractiveUser = true;
+        Assert.IsNotNull(sut.FindSuccessor(allowCurrentUserCopy: true));
+        isInteractiveUser = false;
+        Assert.IsNull(sut.FindSuccessor(allowCurrentUserCopy: true));
+    }
+
+    [TestMethod]
+    [DataRow(@"PC\alice", "PC", "alice", true)]
+    [DataRow(@"PC\Alice", "pc", "alice", true)]
+    [DataRow(@"PC\bob", "PC", "alice", false)]
+    [DataRow(@"DOMAIN\alice", "PC", "alice", false)]
+    [DataRow(@"PC\alice", null, "alice", false)]
+    [DataRow(@"PC\alice", "PC", "", false)]
+    [DataRow(null, "PC", "alice", false)]
+    public void IsSameAccount_NeedsBothNamesToMatch(
+        string? processAccount, string? sessionDomain, string? sessionUser, bool expected)
+    {
+        // Act + Assert
+        Assert.AreEqual(expected, InteractiveUser.IsSameAccount(processAccount, sessionDomain, sessionUser));
     }
 
     #endregion
@@ -208,7 +273,8 @@ public class SuccessorAppInstallerTests
                 _isInstalled = installs;
                 return Task.FromResult(exitCode);
             },
-            () => _isInstalled ? @"C:\Program Files\Daqifi.App\DAQiFi.exe" : null);
+            () => _isInstalled ? @"C:\Program Files\Daqifi.App\DAQiFi.exe" : null,
+            () => null);
     }
 
     private static string DigestOf(byte[] content) => "sha256:" + Convert.ToHexStringLower(SHA256.HashData(content));

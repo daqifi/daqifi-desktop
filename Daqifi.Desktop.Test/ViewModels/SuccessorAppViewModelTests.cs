@@ -11,6 +11,7 @@ public class SuccessorAppViewModelTests
     private string? _blocker;
     private bool _confirmed;
     private bool _exited;
+    private string _confirmation = "";
     private SuccessorAppViewModel _viewModel = null!;
 
     [TestInitialize]
@@ -23,7 +24,11 @@ public class SuccessorAppViewModelTests
         _viewModel = new SuccessorAppViewModel(
             _installer.Object,
             () => _blocker,
-            (_, _) => Task.FromResult(_confirmed),
+            (_, message) =>
+            {
+                _confirmation = message;
+                return Task.FromResult(_confirmed);
+            },
             action =>
             {
                 _exited = true;
@@ -54,6 +59,25 @@ public class SuccessorAppViewModelTests
         // Assert
         VerifyInstalls(Times.Never());
         AssertHandedOver(true);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task Switch_NewAppOnlyForThisAccount_WarnsAndNeverInstalls(bool confirmed)
+    {
+        // Arrange
+        _installer.Setup(i => i.IsInstalledForCurrentUserOnly).Returns(true);
+        _confirmed = confirmed;
+
+        // Act
+        await _viewModel.SwitchCommand.ExecuteAsync(null);
+
+        // Assert
+        StringAssert.Contains(_confirmation, "only for your Windows account");
+        StringAssert.Contains(_confirmation, "Other people");
+        VerifyInstalls(Times.Never());
+        AssertHandedOver(confirmed, allowCurrentUserCopy: true);
     }
 
     [TestMethod]
@@ -163,9 +187,11 @@ public class SuccessorAppViewModelTests
     private void VerifyInstalls(Times times) =>
         _installer.Verify(i => i.InstallAsync(It.IsAny<IProgress<int>?>(), It.IsAny<CancellationToken>()), times);
 
-    private void AssertHandedOver(bool expected)
+    private void AssertHandedOver(bool expected, bool allowCurrentUserCopy = false)
     {
         Assert.AreEqual(expected, _exited);
-        _installer.Verify(i => i.RemoveThisAppAndOpenSuccessor(), expected ? Times.Once() : Times.Never());
+        _installer.Verify(
+            i => i.RemoveThisAppAndOpenSuccessor(allowCurrentUserCopy), expected ? Times.Once() : Times.Never());
+        _installer.Verify(i => i.RemoveThisAppAndOpenSuccessor(!allowCurrentUserCopy), Times.Never());
     }
 }
