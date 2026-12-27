@@ -27,12 +27,10 @@ public partial class SuccessorAppViewModel : ObservableObject
 
     private const string CONFIRM_CURRENT_USER_MESSAGE =
         "The new DAQiFi app is already installed, but only for your Windows account.\n\n"
-        + "This closes DAQiFi Desktop, removes it for everyone on this PC and opens your new app. Other people "
-        + "who use this PC will have to install the new app themselves.\n\n"
-        + "To install it for everyone instead, choose Cancel, uninstall the new app in Windows Settings, then "
-        + "click Switch again.\n\n"
-        + "Your sessions, profiles and settings stay on this PC. To bring them into the new app, click the "
-        + "bell in its title bar and choose Import.";
+        + "This removes DAQiFi Desktop for everyone on this PC and opens your new app. Other people who use "
+        + "this PC will have to install the new app themselves. To install it for everyone instead, choose "
+        + "Cancel, uninstall the new app in Windows Settings, then click Switch again.\n\n"
+        + "Your sessions, profiles and settings stay on this PC. To import them, click the bell in the new app.";
     #endregion
 
     #region Private Fields

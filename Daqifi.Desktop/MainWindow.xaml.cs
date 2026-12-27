@@ -1,6 +1,8 @@
 ﻿using Daqifi.Desktop.Common.Loggers;
+using Daqifi.Desktop.Helpers;
 using Daqifi.Desktop.ViewModels;
 using System.Reflection;
+using System.Windows;
 
 namespace Daqifi.Desktop;
 
@@ -24,6 +26,8 @@ public partial class MainWindow
                 ? $"DAQiFi v{version.Major}.{version.Minor}.{version.Build}"
                 : "DAQiFi";
 
+            Loaded += (_, _) => KeepClearOfTaskbar();
+
             Closing += (sender, e) =>
             {
                 if (DataContext is DaqifiViewModel viewModel)
@@ -38,5 +42,24 @@ public partial class MainWindow
         }
 
         DataContext = new DaqifiViewModel();
+    }
+
+    /// <summary>
+    /// Windows can open the window partly behind the taskbar on a small screen, which hides the buttons of
+    /// a dialog. Done once loaded, because the size comes from bindings.
+    /// </summary>
+    private void KeepClearOfTaskbar()
+    {
+        if (WindowState != WindowState.Normal)
+        {
+            return;
+        }
+
+        var bounds = WindowPlacement.FitInside(
+            new Rect(Left, Top, ActualWidth, ActualHeight), SystemParameters.WorkArea);
+        Left = bounds.Left;
+        Top = bounds.Top;
+        Width = bounds.Width;
+        Height = bounds.Height;
     }
 }
