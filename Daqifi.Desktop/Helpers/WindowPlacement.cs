@@ -19,9 +19,11 @@ public static class WindowPlacement
         var width = Math.Min(window.Width, workArea.Width);
         var height = Math.Min(window.Height, workArea.Height);
 
+        // Not Right - width and Bottom - height: on a scaled screen those can round to just below Left and
+        // Top, and Clamp throws when its maximum is below its minimum.
         return new Rect(
-            Math.Clamp(window.Left, workArea.Left, workArea.Right - width),
-            Math.Clamp(window.Top, workArea.Top, workArea.Bottom - height),
+            Math.Clamp(window.Left, workArea.Left, workArea.Left + (workArea.Width - width)),
+            Math.Clamp(window.Top, workArea.Top, workArea.Top + (workArea.Height - height)),
             width,
             height);
     }

@@ -39,4 +39,21 @@ public class WindowPlacementTests
 
         Assert.AreEqual(new Rect(60, 40, 800, 600), result);
     }
+
+    [TestMethod]
+    public void FitInside_ScaledScreenAndTallerWindow_FillsTheHeight()
+    {
+        // 38.4 + 576 - 576 rounds to less than 38.4.
+        var result = WindowPlacement.FitInside(new Rect(0, 0, 800, 600), new Rect(0, 38.4, 1092.8, 576));
+
+        Assert.AreEqual(new Rect(0, 38.4, 800, 576), result);
+    }
+
+    [TestMethod]
+    public void FitInside_ScaledScreenAndWiderWindow_FillsTheWidth()
+    {
+        var result = WindowPlacement.FitInside(new Rect(0, 0, 800, 600), new Rect(38.4, 0, 576, 1092.8));
+
+        Assert.AreEqual(new Rect(38.4, 0, 576, 600), result);
+    }
 }
