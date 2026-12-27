@@ -1,0 +1,51 @@
+name: x64 switch check (temporary)
+
+on:
+  push:
+    branches: [claude/project-thread-3plq86]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  switch:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 10.0.x
+    - name: Install the tested 3.4.0 build
+      shell: pwsh
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        "OS architecture: $([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)"
+        gh run download 52029504690 -R ${{ github.repository }} -n DAQifiDesktop-Installer -D msi
+        $msi = (Get-ChildItem msi -Recurse -Filter *.msi | Select-Object -First 1).FullName
+        $p = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /norestart" -Wait -PassThru
+        "msiexec exit $($p.ExitCode)"
+        $entry = Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*, HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\* | Where-Object DisplayName -like '*DAQ*'
+        $entry | Format-List DisplayName, DisplayVersion, PSChildName
+        if (-not $entry) { exit 1 }
+    - name: Run the switch
+      run: dotnet test Daqifi.Desktop.Test/Daqifi.Desktop.Test.csproj --filter "FullyQualifiedName~SwitchOnThisPcTests" --logger "console;verbosity=normal"
+    - name: Check what is left
+      if: always()
+      shell: pwsh
+      run: |
+        $keys = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
+        foreach ($i in 1..18) {
+          $left = Get-ItemProperty $keys | Where-Object DisplayName -like '*DAQ*'
+          if (-not ($left | Where-Object DisplayVersion -like '3.4*')) { break }
+          Start-Sleep 5
+        }
+        $left | Format-List DisplayName, DisplayVersion
+        $exe = "$env:ProgramFiles\Daqifi.App\DAQiFi.exe"
+        "New app on disk: $(Test-Path $exe)"
+        Get-Process | Where-Object ProcessName -like '*daqifi*' | Format-Table ProcessName, Path
+        $bytes = [IO.File]::ReadAllBytes((Get-ChildItem "$env:ProgramFiles\Daqifi.App\current" -Filter '*.exe' | Select-Object -First 1).FullName)
+        "Machine type: 0x{0:X}" -f [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 0x3C) + 4)
+        if (($left | Where-Object DisplayVersion -like '3.4*') -or -not (Test-Path $exe)) { exit 1 }
